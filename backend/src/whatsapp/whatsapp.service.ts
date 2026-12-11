@@ -76,12 +76,20 @@ export class WhatsappService {
   }
 
   async sendTextMessage(to: string, body: string): Promise<void> {
+    await this.sendTextMessageWithResult(to, body);
+  }
+
+  /** Igual que sendTextMessage, pero devuelve la respuesta de Meta (útil para pruebas). */
+  async sendTextMessageWithResult(
+    to: string,
+    body: string,
+  ): Promise<{ ok: boolean; status: number; response: unknown }> {
     const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
     const token = process.env.WHATSAPP_ACCESS_TOKEN;
 
     if (!phoneNumberId || !token) {
       this.logger.warn('Faltan credenciales de WhatsApp; envío omitido.');
-      return;
+      return { ok: false, status: 0, response: 'Faltan credenciales de WhatsApp' };
     }
 
     const url = `https://graph.facebook.com/${this.apiVersion}/${phoneNumberId}/messages`;
@@ -99,9 +107,18 @@ export class WhatsappService {
       }),
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      this.logger.error(`Error enviando mensaje WhatsApp: ${errorText}`);
+    const responseText = await response.text();
+    let parsed: unknown = responseText;
+    try {
+      parsed = JSON.parse(responseText);
+    } catch {
+      // la respuesta no era JSON; se devuelve como texto
     }
+
+    if (!response.ok) {
+      this.logger.error(`Error enviando mensaje WhatsApp: ${responseText}`);
+    }
+
+    return { ok: response.ok, status: response.status, response: parsed };
   }
 }
