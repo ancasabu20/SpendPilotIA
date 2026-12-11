@@ -7,6 +7,7 @@ import { TransactionsModule } from './transactions/transactions.module';
 import { BudgetsModule } from './budgets/budgets.module';
 import { BillsModule } from './bills/bills.module';
 import { AiModule } from './ai/ai.module';
+import { WhatsappModule } from './whatsapp/whatsapp.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -25,6 +26,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BudgetsModule,
     BillsModule,
     AiModule,
+    WhatsappModule,
   ],
   controllers: [AppController],
   providers: [AppService],
