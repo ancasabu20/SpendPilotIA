@@ -1,0 +1,60 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TransactionType {
+  EXPENSE
+  INCOME
+}
+
+model User {
+  id           String          @id @default(uuid())
+  name         String
+  whatsapp     String          @unique
+  createdAt    DateTime        @default(now())
+  transactions Transaction[]
+  budgets      MonthlyBudget[]
+  bills        Bill[]
+}
+
+model Transaction {
+  id          String          @id @default(uuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        TransactionType
+  amount      Decimal         @db.Decimal(12, 2)
+  category    String
+  description String
+  date        DateTime        @default(now())
+  createdAt   DateTime        @default(now())
+}
+
+model MonthlyBudget {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month       String
+  category    String
+  limitAmount Decimal  @db.Decimal(12, 2)
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, month, category])
+}
+
+model Bill {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title            String
+  amount           Decimal  @db.Decimal(12, 2)
+  dueDay           Int
+  notifyDaysBefore Int      @default(3)
+  isPaid           Boolean  @default(false)
+  createdAt        DateTime @default(now())
+}
