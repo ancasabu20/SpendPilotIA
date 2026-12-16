@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  InternalServerErrorException,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TransactionsService } from './transactions.service';
 import { UpdateTransactionDto } from './dto/update-transaction.dto';
@@ -18,7 +28,13 @@ export class TransactionsController {
   create(
     @Body(new ZodValidationPipe(CreateTransactionSchema))
     createTransactionDto: CreateTransactionInput,
+    @Headers('x-simulate-error') simulateError?: string,
   ) {
+    if (simulateError === 'true') {
+      throw new InternalServerErrorException(
+        'Fallo simulado del servidor al guardar el movimiento',
+      );
+    }
     return this.transactionsService.create(createTransactionDto);
   }
 

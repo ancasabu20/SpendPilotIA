@@ -18,6 +18,7 @@ export default function App() {
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
+  const [simulateError, setSimulateError] = useState(false);
   const [error, setError] = useState('');
 
   async function loadData() {
@@ -54,14 +55,41 @@ export default function App() {
       return;
     }
 
+    const previousTransactions = transactions;
+    const optimisticTx: Transaction = {
+      id: `temp-${Date.now()}`,
+      userId: parsed.data.userId,
+      type: parsed.data.type,
+      amount: parsed.data.amount,
+      category: parsed.data.category,
+      description: parsed.data.description,
+      date: new Date().toISOString(),
+      optimistic: true,
+    };
+
+    // Actualización optimista inmediata
+    setTransactions([optimisticTx, ...previousTransactions]);
+    const savedAmount = amount;
+    const savedCategory = category;
+    const savedDescription = description;
+    setAmount('');
+    setCategory('');
+    setDescription('');
+
     try {
-      await createTransaction(parsed.data);
-      setAmount('');
-      setCategory('');
-      setDescription('');
-      await loadData();
+      const created = await createTransaction(parsed.data, { simulateError });
+      setTransactions((current) =>
+        current.map((tx) => (tx.id === optimisticTx.id ? created : tx)),
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al guardar el movimiento');
+      // Reversión si el servidor falla
+      setTransactions(previousTransactions);
+      setAmount(savedAmount);
+      setCategory(savedCategory);
+      setDescription(savedDescription);
+      const reason =
+        err instanceof Error ? err.message : 'Error al guardar el movimiento';
+      setError(`Se revirtió el cambio porque el servidor falló: ${reason}`);
     }
   }
 
@@ -88,6 +116,7 @@ export default function App() {
 
         {error && (
           <div
+            role="alert"
             data-testid="error-banner"
             className="bg-red-950 border border-red-700 text-red-200 px-4 py-3 rounded-lg"
           >
@@ -116,8 +145,21 @@ export default function App() {
           </div>
         </section>
 
-        <section className="bg-slate-900 p-6 rounded-xl border border-slate-800">
-          <h2 className="text-xl font-semibold mb-4">Registrar movimiento</h2>
+        <section className="bg-slate-900 p-6 rounded-xl border border-slate-800 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-semibold">Registrar movimiento</h2>
+            <label className="flex items-center gap-2 text-xs text-amber-300 cursor-pointer">
+              <input
+                data-testid="simulate-error-toggle"
+                type="checkbox"
+                checked={simulateError}
+                onChange={(e) => setSimulateError(e.target.checked)}
+                className="accent-amber-400"
+              />
+              Simular fallo del servidor (probar reversión)
+            </label>
+          </div>
+
           <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 md:grid-cols-5 gap-3">
             <select
               data-testid="tx-type"
@@ -169,10 +211,17 @@ export default function App() {
               {transactions.map((tx) => (
                 <li
                   key={tx.id}
-                  className="flex justify-between items-center bg-slate-800/60 px-3 py-2 rounded-lg"
+                  className={`flex justify-between items-center bg-slate-800/60 px-3 py-2 rounded-lg ${
+                    tx.optimistic ? 'opacity-60 border border-dashed border-emerald-500' : ''
+                  }`}
                 >
                   <div>
-                    <p className="font-medium">{tx.description}</p>
+                    <p className="font-medium">
+                      {tx.description}
+                      {tx.optimistic && (
+                        <span className="ml-2 text-xs text-emerald-400">Guardando...</span>
+                      )}
+                    </p>
                     <p className="text-xs text-slate-400">{tx.category}</p>
                   </div>
                   <span

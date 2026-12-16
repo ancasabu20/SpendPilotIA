@@ -8,6 +8,7 @@ export interface Transaction {
   category: string;
   description: string;
   date: string;
+  optimistic?: boolean;
 }
 
 export interface Bill {
@@ -21,32 +22,54 @@ export interface Bill {
 
 export async function getTransactions(): Promise<Transaction[]> {
   const res = await fetch(`${API_URL}/transactions`);
-  if (!res.ok) throw new Error(`Error cargando transacciones (${res.status})`);
+  if (!res.ok) throw new Error('Error cargando transacciones');
   return res.json();
 }
 
-export async function createTransaction(payload: {
-  userId: string;
-  type: 'EXPENSE' | 'INCOME';
-  amount: number;
-  category: string;
-  description: string;
-}): Promise<Transaction> {
+export async function createTransaction(
+  payload: {
+    userId: string;
+    type: 'EXPENSE' | 'INCOME';
+    amount: number;
+    category: string;
+    description: string;
+  },
+  options?: { simulateError?: boolean },
+): Promise<Transaction> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (options?.simulateError) {
+    headers['x-simulate-error'] = 'true';
+  }
+
   const res = await fetch(`${API_URL}/transactions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload),
   });
+
   if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`Error creando transacción (${res.status})${body ? `: ${body}` : ''}`);
+    let detail = `Error creando transacción (${res.status})`;
+    try {
+      const body = (await res.json()) as { message?: string | string[] };
+      if (Array.isArray(body.message)) {
+        detail = body.message.join(' · ');
+      } else if (typeof body.message === 'string') {
+        detail = body.message;
+      }
+    } catch {
+      // mantiene el mensaje por defecto
+    }
+    throw new Error(detail);
   }
+
   return res.json();
 }
 
 export async function getUpcomingBills(): Promise<Bill[]> {
   const res = await fetch(`${API_URL}/bills/upcoming`);
-  if (!res.ok) throw new Error(`Error cargando recibos (${res.status})`);
+  if (!res.ok) throw new Error('Error cargando recibos');
   return res.json();
 }
 
