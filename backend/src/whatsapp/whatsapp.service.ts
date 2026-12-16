@@ -1,0 +1,107 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { AiService } from '../ai/ai.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { TransactionType } from '../generated/prisma/client';
+
+@Injectable()
+export class WhatsappService {
+  private readonly logger = new Logger(WhatsappService.name);
+  private readonly apiVersion = process.env.WHATSAPP_API_VERSION ?? 'v27.0';
+
+  constructor(
+    private readonly aiService: AiService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  async handleIncomingPayload(payload: any): Promise<void> {
+    const message = payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
+    if (!message || message.type !== 'text') return;
+
+    const from: string = message.from;
+    const text: string = message.text?.body;
+    if (!from || !text) return;
+
+    const user = await this.prisma.user.upsert({
+      where: { whatsapp: from },
+      update: {},
+      create: { name: `Usuario ${from.slice(-4)}`, whatsapp: from },
+    });
+
+    const parsed = await this.aiService.parseFinanceMessage(text);
+
+    if (
+      parsed.intent === 'TRANSACTION' &&
+      parsed.transactionType &&
+      parsed.amount !== null
+    ) {
+      await this.prisma.transaction.create({
+        data: {
+          userId: user.id,
+          type: parsed.transactionType as TransactionType,
+          amount: parsed.amount,
+          category: parsed.category ?? 'General',
+          description: parsed.description ?? text,
+        },
+      });
+
+      const label = parsed.transactionType === 'INCOME' ? 'Ingreso' : 'Gasto';
+      await this.sendTextMessage(
+        from,
+        `✅ ${label} registrado: $${parsed.amount.toLocaleString('es-CO')} en ${parsed.category ?? 'General'}.`,
+      );
+      return;
+    }
+
+    if (parsed.intent === 'BILL' && parsed.amount !== null && parsed.dueDay !== null) {
+      await this.prisma.bill.create({
+        data: {
+          userId: user.id,
+          title: parsed.description ?? parsed.category ?? 'Recibo',
+          amount: parsed.amount,
+          dueDay: parsed.dueDay,
+        },
+      });
+
+      await this.sendTextMessage(
+        from,
+        `🗓️ Recibo guardado: ${parsed.description ?? 'Recibo'} por $${parsed.amount.toLocaleString('es-CO')} (vence el día ${parsed.dueDay}).`,
+      );
+      return;
+    }
+
+    await this.sendTextMessage(
+      from,
+      'No pude identificar un gasto, ingreso o recibo. Intenta por ejemplo: "Gasté 25000 en almuerzo".',
+    );
+  }
+
+  async sendTextMessage(to: string, body: string): Promise<void> {
+    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const token = process.env.WHATSAPP_ACCESS_TOKEN;
+
+    if (!phoneNumberId || !token) {
+      this.logger.warn('Faltan credenciales de WhatsApp; envío omitido.');
+      return;
+    }
+
+    const url = `https://graph.facebook.com/${this.apiVersion}/${phoneNumberId}/messages`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to,
+        type: 'text',
+        text: { body },
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      this.logger.error(`Error enviando mensaje WhatsApp: ${errorText}`);
+    }
+  }
+}
