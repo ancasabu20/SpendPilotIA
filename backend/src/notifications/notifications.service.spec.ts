@@ -14,6 +14,7 @@ describe('NotificationsService', () => {
 
   const whatsappMock = {
     sendTextMessage: jest.fn(),
+    sendTemplateMessage: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -60,5 +61,38 @@ describe('NotificationsService', () => {
       '573001112233',
       expect.stringContaining('Tarjeta Nu'),
     );
+  });
+
+  it('should use the WhatsApp template when WHATSAPP_REMINDER_TEMPLATE is set', async () => {
+    process.env.WHATSAPP_REMINDER_TEMPLATE = 'recordatorio_pago';
+    process.env.WHATSAPP_REMINDER_TEMPLATE_LANG = 'es';
+    whatsappMock.sendTemplateMessage.mockResolvedValue({ ok: true, status: 200, response: {} });
+    prismaMock.bill.findMany.mockResolvedValue([
+      {
+        id: 'bill-1',
+        title: 'Tarjeta Nu',
+        amount: 450000,
+        dueDay: 15,
+        notifyDaysBefore: 3,
+        isPaid: false,
+        user: { whatsapp: '573001112233' },
+      },
+    ]);
+
+    try {
+      const sent = await service.sendDailyBillReminders(new Date(2026, 11, 13));
+
+      expect(sent).toBe(1);
+      expect(whatsappMock.sendTextMessage).not.toHaveBeenCalled();
+      expect(whatsappMock.sendTemplateMessage).toHaveBeenCalledWith(
+        '573001112233',
+        'recordatorio_pago',
+        'es',
+        ['Tarjeta Nu', expect.any(String), 'vence en 2 días (día 15)'],
+      );
+    } finally {
+      delete process.env.WHATSAPP_REMINDER_TEMPLATE;
+      delete process.env.WHATSAPP_REMINDER_TEMPLATE_LANG;
+    }
   });
 });

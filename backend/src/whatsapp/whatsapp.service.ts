@@ -79,10 +79,52 @@ export class WhatsappService {
     await this.sendTextMessageWithResult(to, body);
   }
 
+  /**
+   * Envía una plantilla aprobada. A diferencia del texto libre, las plantillas
+   * se entregan aunque el usuario no haya escrito en las últimas 24 horas.
+   */
+  sendTemplateMessage(
+    to: string,
+    templateName: string,
+    languageCode: string,
+    bodyParams: string[] = [],
+  ): Promise<{ ok: boolean; status: number; response: unknown }> {
+    return this.postMessage({
+      messaging_product: 'whatsapp',
+      to,
+      type: 'template',
+      template: {
+        name: templateName,
+        language: { code: languageCode },
+        ...(bodyParams.length
+          ? {
+              components: [
+                {
+                  type: 'body',
+                  parameters: bodyParams.map((text) => ({ type: 'text', text })),
+                },
+              ],
+            }
+          : {}),
+      },
+    });
+  }
+
   /** Igual que sendTextMessage, pero devuelve la respuesta de Meta (útil para pruebas). */
-  async sendTextMessageWithResult(
+  sendTextMessageWithResult(
     to: string,
     body: string,
+  ): Promise<{ ok: boolean; status: number; response: unknown }> {
+    return this.postMessage({
+      messaging_product: 'whatsapp',
+      to,
+      type: 'text',
+      text: { body },
+    });
+  }
+
+  private async postMessage(
+    payload: Record<string, unknown>,
   ): Promise<{ ok: boolean; status: number; response: unknown }> {
     const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
     const token = process.env.WHATSAPP_ACCESS_TOKEN;
@@ -99,12 +141,7 @@ export class WhatsappService {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to,
-        type: 'text',
-        text: { body },
-      }),
+      body: JSON.stringify(payload),
     });
 
     const responseText = await response.text();

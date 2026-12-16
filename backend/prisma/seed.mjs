@@ -7,7 +7,7 @@ import pg from 'pg';
 const DEMO_USER = {
   id: '11111111-1111-1111-1111-111111111111',
   name: 'Usuario Demo',
-  whatsapp: process.env.DEMO_WHATSAPP ?? '573000000000',
+  whatsapp: process.env.DEMO_WHATSAPP ?? '573507619094',
 };
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });

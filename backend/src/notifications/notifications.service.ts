@@ -19,6 +19,10 @@ export class NotificationsService {
   async sendDailyBillReminders(referenceDate = new Date()): Promise<number> {
     try {
       const today = referenceDate.getDate();
+      // Si hay plantilla configurada se usa (llega aunque el usuario no haya
+      // escrito en 24 h); si no, se envía texto libre.
+      const templateName = process.env.WHATSAPP_REMINDER_TEMPLATE;
+      const templateLang = process.env.WHATSAPP_REMINDER_TEMPLATE_LANG ?? 'es';
 
       const unpaidBills = await this.prisma.bill.findMany({
         where: { isPaid: false },
@@ -35,10 +39,20 @@ export class NotificationsService {
             daysLeft === 0
               ? 'vence HOY'
               : `vence en ${daysLeft} día${daysLeft === 1 ? '' : 's'} (día ${bill.dueDay})`;
+          const amount = Number(bill.amount).toLocaleString('es-CO');
 
-          const message = `🔔 Recordatorio SpendPilot AI: "${bill.title}" por $${Number(bill.amount).toLocaleString('es-CO')} ${urgency}.`;
-
-          await this.whatsappService.sendTextMessage(bill.user.whatsapp, message);
+          if (templateName) {
+            const result = await this.whatsappService.sendTemplateMessage(
+              bill.user.whatsapp,
+              templateName,
+              templateLang,
+              [bill.title, amount, urgency],
+            );
+            if (!result.ok) continue;
+          } else {
+            const message = `🔔 Recordatorio SpendPilot AI: "${bill.title}" por $${amount} ${urgency}.`;
+            await this.whatsappService.sendTextMessage(bill.user.whatsapp, message);
+          }
           sentCount++;
         }
       }
