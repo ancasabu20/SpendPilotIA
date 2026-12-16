@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { WhatsappService } from './whatsapp.service';
+import { WhatsappWebhookPayload } from './whatsapp.types';
 
 @ApiTags('whatsapp')
 @Controller('whatsapp/webhook')
@@ -31,7 +32,7 @@ export class WhatsappController {
   @Post()
   @HttpCode(200)
   @ApiOperation({ summary: 'Recibir eventos entrantes de WhatsApp Cloud API' })
-  async receiveWebhook(@Body() payload: any) {
+  async receiveWebhook(@Body() payload: WhatsappWebhookPayload): Promise<{ status: string }> {
     await this.whatsappService.handleIncomingPayload(payload);
     return { status: 'ok' };
   }

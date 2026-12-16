@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AiService } from '../ai/ai.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TransactionType } from '../generated/prisma/client';
+import { WhatsappWebhookPayload } from './whatsapp.types';
 
 @Injectable()
 export class WhatsappService {
@@ -13,7 +14,7 @@ export class WhatsappService {
     private readonly prisma: PrismaService,
   ) {}
 
-  async handleIncomingPayload(payload: any): Promise<void> {
+  async handleIncomingPayload(payload: WhatsappWebhookPayload): Promise<void> {
     const message = payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
     if (!message || message.type !== 'text') return;
 
