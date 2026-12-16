@@ -19,7 +19,8 @@ export class WhatsappService {
     if (!message || message.type !== 'text') return;
 
     const from: string = message.from;
-    const text: string = message.text?.body;
+    const text = message.text?.body;
+    if (!text) return;
     if (!from || !text) return;
 
     const user = await this.prisma.user.upsert({

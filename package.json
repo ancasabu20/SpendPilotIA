@@ -7,10 +7,13 @@
     "test:backend": "npm --prefix backend run test",
     "test:stale": "node --test frontend/src/utils/latest-request.test.ts",
     "test:e2e": "playwright test",
-    "typecheck": "npm --prefix backend exec tsc -- --noEmit && npm --prefix frontend exec tsc -- --noEmit"
+    "typecheck": "(cd backend && npx tsc --noEmit) && (cd frontend && npx tsc --noEmit)"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.0",
     "concurrently": "^9.1.2"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   }
 }

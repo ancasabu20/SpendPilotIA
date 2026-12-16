@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { WhatsappService } from './whatsapp.service';
-import { WhatsappWebhookPayload } from './whatsapp.types';
+import type { WhatsappWebhookPayload } from './whatsapp.types';
 
 @ApiTags('whatsapp')
 @Controller('whatsapp/webhook')
