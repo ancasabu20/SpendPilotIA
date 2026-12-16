@@ -8,8 +8,10 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { TransactionType } from '../generated/prisma/client';
 import { TransactionsService } from './transactions.service';
 import { UpdateTransactionDto } from './dto/update-transaction.dto';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -39,9 +41,24 @@ export class TransactionsController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Listar transacciones' })
-  findAll() {
-    return this.transactionsService.findAll();
+  @ApiOperation({ summary: 'Listar transacciones con filtros y paginación' })
+  findAll(
+    @Query('search') search?: string,
+    @Query('type') type?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const validType =
+      type === 'EXPENSE' || type === 'INCOME'
+        ? (type as TransactionType)
+        : undefined;
+
+    return this.transactionsService.findAll({
+      search,
+      type: validType,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 5,
+    });
   }
 
   @Get(':id')

@@ -11,6 +11,14 @@ export interface Transaction {
   optimistic?: boolean;
 }
 
+export interface PaginatedTransactions {
+  items: Transaction[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export interface Bill {
   id: string;
   userId: string;
@@ -20,8 +28,23 @@ export interface Bill {
   isPaid: boolean;
 }
 
-export async function getTransactions(): Promise<Transaction[]> {
-  const res = await fetch(`${API_URL}/transactions`);
+export async function getTransactions(params?: {
+  search?: string;
+  type?: 'ALL' | 'EXPENSE' | 'INCOME';
+  page?: number;
+  limit?: number;
+  signal?: AbortSignal;
+}): Promise<PaginatedTransactions> {
+  const query = new URLSearchParams();
+  if (params?.search?.trim()) query.set('search', params.search.trim());
+  if (params?.type && params.type !== 'ALL') query.set('type', params.type);
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.limit) query.set('limit', String(params.limit));
+
+  const qs = query.toString();
+  const res = await fetch(`${API_URL}/transactions${qs ? `?${qs}` : ''}`, {
+    signal: params?.signal,
+  });
   if (!res.ok) throw new Error('Error cargando transacciones');
   return res.json();
 }
