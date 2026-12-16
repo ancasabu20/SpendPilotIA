@@ -1,17 +1,12 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TransactionsService } from './transactions.service';
-import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { UpdateTransactionDto } from './dto/update-transaction.dto';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import {
+  CreateTransactionSchema,
+  type CreateTransactionInput,
+} from '../../../shared/schemas/transaction.schema';
 
 @ApiTags('transactions')
 @Controller('transactions')
@@ -19,16 +14,18 @@ export class TransactionsController {
   constructor(private readonly transactionsService: TransactionsService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Registrar una transacción (ingreso o gasto)' })
-  create(@Body() createTransactionDto: CreateTransactionDto) {
+  @ApiOperation({ summary: 'Registrar un gasto o ingreso' })
+  create(
+    @Body(new ZodValidationPipe(CreateTransactionSchema))
+    createTransactionDto: CreateTransactionInput,
+  ) {
     return this.transactionsService.create(createTransactionDto);
   }
 
   @Get()
   @ApiOperation({ summary: 'Listar transacciones' })
-  @ApiQuery({ name: 'userId', required: false })
-  findAll(@Query('userId') userId?: string) {
-    return this.transactionsService.findAll(userId);
+  findAll() {
+    return this.transactionsService.findAll();
   }
 
   @Get(':id')

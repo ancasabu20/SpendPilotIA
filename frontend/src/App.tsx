@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   type Bill,
   type Transaction,
@@ -7,8 +7,9 @@ import {
   getUpcomingBills,
   payBill,
 } from './api';
+import { CreateTransactionSchema } from '../../shared/schemas/transaction.schema';
 
-const DEMO_USER_ID = '11111111-1111-1111-1111-111111111111';
+const DEMO_USER_ID = '11111111-1111-4111-8111-111111111111';
 
 export default function App() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -27,10 +28,8 @@ export default function App() {
       ]);
       setTransactions(txs);
       setBills(upcoming);
-      setError('');
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      setError(`No se pudo conectar con el backend en http://localhost:3000 (${detail})`);
+    } catch {
+      setError('No se pudo conectar con el backend en http://localhost:3000');
     }
   }
 
@@ -41,21 +40,28 @@ export default function App() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
+
+    const parsed = CreateTransactionSchema.safeParse({
+      userId: DEMO_USER_ID,
+      type,
+      amount: Number(amount),
+      category,
+      description,
+    });
+
+    if (!parsed.success) {
+      setError(parsed.error.issues.map((i) => i.message).join(' · '));
+      return;
+    }
+
     try {
-      await createTransaction({
-        userId: DEMO_USER_ID,
-        type,
-        amount: Number(amount),
-        category,
-        description,
-      });
+      await createTransaction(parsed.data);
       setAmount('');
       setCategory('');
       setDescription('');
       await loadData();
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      setError(`Error al guardar. Verifica que el usuario exista en la BD. (${detail})`);
+      setError(err instanceof Error ? err.message : 'Error al guardar el movimiento');
     }
   }
 
@@ -112,7 +118,7 @@ export default function App() {
 
         <section className="bg-slate-900 p-6 rounded-xl border border-slate-800">
           <h2 className="text-xl font-semibold mb-4">Registrar movimiento</h2>
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-5 gap-3">
+          <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 md:grid-cols-5 gap-3">
             <select
               data-testid="tx-type"
               value={type}
@@ -128,7 +134,6 @@ export default function App() {
               placeholder="Monto (COP)"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              required
               className="bg-slate-800 rounded-lg px-3 py-2"
             />
             <input
@@ -137,7 +142,6 @@ export default function App() {
               placeholder="Categoría"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              required
               className="bg-slate-800 rounded-lg px-3 py-2"
             />
             <input
@@ -146,7 +150,6 @@ export default function App() {
               placeholder="Descripción"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              required
               className="bg-slate-800 rounded-lg px-3 py-2"
             />
             <button
