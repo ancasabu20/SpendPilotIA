@@ -23,6 +23,9 @@
     "noImplicitAny": true,
     "strictNullChecks": true,
     "strictPropertyInitialization": false,
-    "rootDir": ".."
+    "rootDir": "..",
+    "paths": {
+      "zod": ["./node_modules/zod"]
+    }
   }
 }
