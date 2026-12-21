@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import {
@@ -8,18 +8,28 @@ import {
 
 @Injectable()
 export class AiService {
-  private readonly openai: OpenAI;
+  private openai: OpenAI | null = null;
   private readonly model: string;
 
   constructor() {
-    this.openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
-    });
     this.model = process.env.OPENAI_MODEL ?? 'gpt-6-luna';
   }
 
+  private getClient(): OpenAI {
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      throw new ServiceUnavailableException(
+        'Falta configurar OPENAI_API_KEY en las variables de entorno',
+      );
+    }
+    if (!this.openai) {
+      this.openai = new OpenAI({ apiKey });
+    }
+    return this.openai;
+  }
+
   async parseFinanceMessage(text: string): Promise<ParsedFinanceMessage> {
-    const response = await this.openai.responses.parse({
+    const response = await this.getClient().responses.parse({
       model: this.model,
       input: [
         {
