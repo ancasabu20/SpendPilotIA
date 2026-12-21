@@ -18,7 +18,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import {
   CreateTransactionSchema,
   type CreateTransactionInput,
-} from '../../../shared/schemas/transaction.schema.js';
+} from '../common/schemas/transaction.schema.js';
 
 @ApiTags('transactions')
 @Controller('transactions')

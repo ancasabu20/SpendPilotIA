@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, TransactionType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { type CreateTransactionInput } from '../../../shared/schemas/transaction.schema.js';
+import { type CreateTransactionInput } from '../common/schemas/transaction.schema.js';
 import { UpdateTransactionDto } from './dto/update-transaction.dto.js';
 
 export interface ListTransactionsParams {
