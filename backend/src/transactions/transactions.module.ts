@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { TransactionsService } from './transactions.service';
-import { TransactionsController } from './transactions.controller';
+import { TransactionsService } from './transactions.service.js';
+import { TransactionsController } from './transactions.controller.js';
 
 @Module({
   controllers: [TransactionsController],

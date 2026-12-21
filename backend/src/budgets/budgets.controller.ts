@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { BudgetsService } from './budgets.service';
-import { CreateBudgetDto } from './dto/create-budget.dto';
+import { BudgetsService } from './budgets.service.js';
+import { CreateBudgetDto } from './dto/create-budget.dto.js';
 
 @ApiTags('budgets')
 @Controller('budgets')

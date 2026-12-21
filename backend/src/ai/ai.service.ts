@@ -4,7 +4,7 @@ import { zodTextFormat } from 'openai/helpers/zod';
 import {
   ParsedFinanceMessage,
   ParsedFinanceMessageSchema,
-} from './schemas/parsed-message.schema';
+} from './schemas/parsed-message.schema.js';
 
 @Injectable()
 export class AiService {

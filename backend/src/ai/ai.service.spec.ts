@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { zodTextFormat } from 'openai/helpers/zod';
-import { AiService } from './ai.service';
-import { ParsedFinanceMessageSchema } from './schemas/parsed-message.schema';
+import { AiService } from './ai.service.js';
+import { ParsedFinanceMessageSchema } from './schemas/parsed-message.schema.js';
 
 describe('AiService', () => {
   let service: AiService;

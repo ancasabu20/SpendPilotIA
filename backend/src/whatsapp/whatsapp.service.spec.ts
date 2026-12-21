@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { WhatsappService } from './whatsapp.service';
-import { AiService } from '../ai/ai.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { WhatsappService } from './whatsapp.service.js';
+import { AiService } from '../ai/ai.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('WhatsappService', () => {
   let service: WhatsappService;

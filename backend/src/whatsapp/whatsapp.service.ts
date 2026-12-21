@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { AiService } from '../ai/ai.service';
-import { PrismaService } from '../prisma/prisma.service';
-import { TransactionType } from '../generated/prisma/client';
-import { WhatsappWebhookPayload } from './whatsapp.types';
+import { AiService } from '../ai/ai.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { TransactionType } from '../generated/prisma/client.js';
+import { WhatsappWebhookPayload } from './whatsapp.types.js';
 
 @Injectable()
 export class WhatsappService {

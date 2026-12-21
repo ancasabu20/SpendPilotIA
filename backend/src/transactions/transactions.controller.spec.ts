@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { PrismaService } from '../prisma/prisma.service';
-import { TransactionsController } from './transactions.controller';
-import { TransactionsService } from './transactions.service';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { TransactionsController } from './transactions.controller.js';
+import { TransactionsService } from './transactions.service.js';
 
 describe('TransactionsController', () => {
   let controller: TransactionsController;

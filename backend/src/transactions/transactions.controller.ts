@@ -11,14 +11,14 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { TransactionType } from '../generated/prisma/client';
-import { TransactionsService } from './transactions.service';
-import { UpdateTransactionDto } from './dto/update-transaction.dto';
-import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import { TransactionType } from '../generated/prisma/client.js';
+import { TransactionsService } from './transactions.service.js';
+import { UpdateTransactionDto } from './dto/update-transaction.dto.js';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import {
   CreateTransactionSchema,
   type CreateTransactionInput,
-} from '../../../shared/schemas/transaction.schema';
+} from '../../../shared/schemas/transaction.schema.js';
 
 @ApiTags('transactions')
 @Controller('transactions')

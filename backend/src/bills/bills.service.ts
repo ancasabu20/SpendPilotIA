@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateBillDto } from './dto/create-bill.dto';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { CreateBillDto } from './dto/create-bill.dto.js';
 
 @Injectable()
 export class BillsService {

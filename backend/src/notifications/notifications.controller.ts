@@ -1,8 +1,8 @@
 import { Body, Controller, HttpCode, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { WhatsappService } from '../whatsapp/whatsapp.service';
-import { NotificationsService } from './notifications.service';
-import { SendTestMessageDto } from './dto/send-test-message.dto';
+import { WhatsappService } from '../whatsapp/whatsapp.service.js';
+import { NotificationsService } from './notifications.service.js';
+import { SendTestMessageDto } from './dto/send-test-message.dto.js';
 
 @ApiTags('notifications')
 @Controller('notifications')

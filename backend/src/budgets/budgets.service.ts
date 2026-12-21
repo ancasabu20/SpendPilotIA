@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateBudgetDto } from './dto/create-budget.dto';
-import { TransactionType } from '../generated/prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { CreateBudgetDto } from './dto/create-budget.dto.js';
+import { TransactionType } from '../generated/prisma/client.js';
 
 @Injectable()
 export class BudgetsService {

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { AiModule } from '../ai/ai.module';
-import { WhatsappController } from './whatsapp.controller';
-import { WhatsappService } from './whatsapp.service';
+import { AiModule } from '../ai/ai.module.js';
+import { WhatsappController } from './whatsapp.controller.js';
+import { WhatsappService } from './whatsapp.service.js';
 
 @Module({
   imports: [AiModule],

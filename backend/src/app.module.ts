@@ -1,15 +1,15 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { createObserveModule } from '@nestjs/observe';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-import { PrismaModule } from './prisma/prisma.module';
-import { TransactionsModule } from './transactions/transactions.module';
-import { BudgetsModule } from './budgets/budgets.module';
-import { BillsModule } from './bills/bills.module';
-import { AiModule } from './ai/ai.module';
-import { WhatsappModule } from './whatsapp/whatsapp.module';
-import { NotificationsModule } from './notifications/notifications.module';
+import { AppController } from './app.controller.js';
+import { AppService } from './app.service.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { TransactionsModule } from './transactions/transactions.module.js';
+import { BudgetsModule } from './budgets/budgets.module.js';
+import { BillsModule } from './bills/bills.module.js';
+import { AiModule } from './ai/ai.module.js';
+import { WhatsappModule } from './whatsapp/whatsapp.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 

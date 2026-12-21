@@ -1,7 +1,7 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AiService } from './ai.service';
-import { ParseMessageDto } from './dto/parse-message.dto';
+import { AiService } from './ai.service.js';
+import { ParseMessageDto } from './dto/parse-message.dto.js';
 
 @ApiTags('ai')
 @Controller('ai')
