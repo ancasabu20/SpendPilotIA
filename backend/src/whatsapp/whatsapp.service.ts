@@ -15,13 +15,34 @@ export class WhatsappService {
   ) {}
 
   async handleIncomingPayload(payload: WhatsappWebhookPayload): Promise<void> {
-    const message = payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
+    const value = payload?.entry?.[0]?.changes?.[0]?.value as
+      | (NonNullable<NonNullable<NonNullable<WhatsappWebhookPayload['entry']>[number]['changes']>[number]['value']> & {
+          statuses?: Array<{ status?: string; recipient_id?: string; errors?: unknown }>;
+        })
+      | undefined;
+
+    const statusUpdate = value?.statuses?.[0];
+    if (statusUpdate) {
+      if (statusUpdate.status === 'failed') {
+        this.logger.error(
+          `WhatsApp delivery failed to ${statusUpdate.recipient_id}: ${JSON.stringify(statusUpdate.errors)}`,
+        );
+      } else {
+        this.logger.log(
+          `WhatsApp status ${statusUpdate.status} for ${statusUpdate.recipient_id}`,
+        );
+      }
+      return;
+    }
+
+    const message = value?.messages?.[0];
     if (!message || message.type !== 'text') return;
 
     const from: string = message.from;
     const text = message.text?.body;
-    if (!text) return;
     if (!from || !text) return;
+
+    this.logger.log(`Incoming WhatsApp message from ${from}: "${text}"`);
 
     const user = await this.prisma.user.upsert({
       where: { whatsapp: from },
