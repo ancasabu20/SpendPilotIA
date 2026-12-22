@@ -10,10 +10,14 @@ describe('NotificationsService', () => {
     bill: {
       findMany: jest.fn(),
     },
+    user: {
+      findMany: jest.fn(),
+    },
   };
 
   const whatsappMock = {
     sendTextMessage: jest.fn(),
+    sendTextMessageWithResult: jest.fn(),
     sendTemplateMessage: jest.fn(),
   };
 
@@ -94,5 +98,31 @@ describe('NotificationsService', () => {
       delete process.env.WHATSAPP_REMINDER_TEMPLATE;
       delete process.env.WHATSAPP_REMINDER_TEMPLATE_LANG;
     }
+  });
+
+  it('should send biweekly income and expense summary to users via WhatsApp', async () => {
+    whatsappMock.sendTextMessageWithResult.mockResolvedValue({
+      ok: true,
+      status: 200,
+      response: {},
+    });
+    prismaMock.user.findMany.mockResolvedValue([
+      {
+        id: 'user-1',
+        whatsapp: '573507619094',
+        transactions: [
+          { type: 'INCOME', amount: 1500000 },
+          { type: 'EXPENSE', amount: 450000 },
+        ],
+      },
+    ]);
+
+    const sent = await service.sendBiweeklyFinanceReports(new Date('2026-12-15T12:00:00Z'));
+
+    expect(sent).toBe(1);
+    expect(whatsappMock.sendTextMessageWithResult).toHaveBeenCalledWith(
+      '573507619094',
+      expect.stringContaining('Ingresos:'),
+    );
   });
 });

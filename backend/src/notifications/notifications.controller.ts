@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { WhatsappService } from '../whatsapp/whatsapp.service.js';
 import { NotificationsService } from './notifications.service.js';
@@ -36,6 +36,33 @@ export class NotificationsController {
   async runReminders(@Query('date') date?: string) {
     const referenceDate = date ? new Date(`${date}T12:00:00`) : new Date();
     const sent = await this.notificationsService.sendDailyBillReminders(referenceDate);
+    return { referenceDate: referenceDate.toISOString().slice(0, 10), sent };
+  }
+
+  @Post('run-biweekly-report')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Enviar ahora el reporte de ingresos y gastos de los últimos 15 días por WhatsApp',
+  })
+  @ApiQuery({
+    name: 'date',
+    required: false,
+    example: '2026-12-15',
+    description: 'Fecha de corte del reporte (YYYY-MM-DD)',
+  })
+  async runBiweeklyReport(@Query('date') date?: string) {
+    const referenceDate = date ? new Date(`${date}T12:00:00`) : new Date();
+    const sent = await this.notificationsService.sendBiweeklyFinanceReports(referenceDate);
+    return { referenceDate: referenceDate.toISOString().slice(0, 10), sent };
+  }
+
+  @Get('cron/biweekly-report')
+  @ApiOperation({
+    summary: 'Endpoint GET para Vercel Cron / cron externo cada 15 días',
+  })
+  async cronBiweeklyReport() {
+    const referenceDate = new Date();
+    const sent = await this.notificationsService.sendBiweeklyFinanceReports(referenceDate);
     return { referenceDate: referenceDate.toISOString().slice(0, 10), sent };
   }
 }

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { TransactionType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { WhatsappService } from '../whatsapp/whatsapp.service.js';
 
@@ -61,6 +62,81 @@ export class NotificationsService {
       return sentCount;
     } catch (error) {
       this.logger.error('Error ejecutando recordatorios diarios', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Envía cada 15 días (días 1 y 15 a las 8:00 a.m.) el resumen de ingresos,
+   * gastos y balance de los últimos 15 días al WhatsApp de cada usuario.
+   */
+  @Cron('0 0 8 1,15 * *', {
+    name: 'biweekly-finance-report',
+    timeZone: 'America/Bogota',
+  })
+  async sendBiweeklyFinanceReports(referenceDate = new Date()): Promise<number> {
+    try {
+      const periodStart = new Date(
+        referenceDate.getTime() - 15 * 24 * 60 * 60 * 1000,
+      );
+      const templateName = process.env.WHATSAPP_BIWEEKLY_TEMPLATE;
+      const templateLang = process.env.WHATSAPP_BIWEEKLY_TEMPLATE_LANG ?? 'es';
+
+      const users = await this.prisma.user.findMany({
+        include: {
+          transactions: {
+            where: {
+              date: { gte: periodStart, lte: referenceDate },
+            },
+          },
+        },
+      });
+
+      let sentCount = 0;
+
+      for (const user of users) {
+        if (!user.whatsapp || user.whatsapp === '573000000000') continue;
+
+        const totalIncome = user.transactions
+          .filter((t) => t.type === TransactionType.INCOME)
+          .reduce((acc, t) => acc + Number(t.amount), 0);
+
+        const totalExpenses = user.transactions
+          .filter((t) => t.type === TransactionType.EXPENSE)
+          .reduce((acc, t) => acc + Number(t.amount), 0);
+
+        const balance = totalIncome - totalExpenses;
+        const incomeText = totalIncome.toLocaleString('es-CO');
+        const expenseText = totalExpenses.toLocaleString('es-CO');
+        const balanceText = balance.toLocaleString('es-CO');
+
+        const result = templateName
+          ? await this.whatsappService.sendTemplateMessage(
+              user.whatsapp,
+              templateName,
+              templateLang,
+              [incomeText, expenseText, balanceText],
+            )
+          : await this.whatsappService.sendTextMessageWithResult(
+              user.whatsapp,
+              [
+                `📊 *Reporte quincenal SpendPilot AI* (últimos 15 días)`,
+                `💚 Ingresos: $${incomeText}`,
+                `❤️ Gastos: $${expenseText}`,
+                `💰 Balance: $${balanceText}`,
+                `📝 Movimientos: ${user.transactions.length}`,
+              ].join('\n'),
+            );
+
+        if (result.ok) {
+          sentCount++;
+        }
+      }
+
+      this.logger.log(`Reportes quincenales enviados: ${sentCount}`);
+      return sentCount;
+    } catch (error) {
+      this.logger.error('Error ejecutando reportes quincenales', error);
       throw error;
     }
   }
