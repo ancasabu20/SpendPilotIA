@@ -9,8 +9,11 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { type AuthUser, JwtAuthGuard } from '../auth/auth.guard.js';
+import { CurrentUser } from '../auth/current-user.decorator.js';
 import { TransactionType } from '../generated/prisma/client.js';
 import { TransactionsService } from './transactions.service.js';
 import { UpdateTransactionDto } from './dto/update-transaction.dto.js';
@@ -21,6 +24,8 @@ import {
 } from '../common/schemas/transaction.schema.js';
 
 @ApiTags('transactions')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('transactions')
 export class TransactionsController {
   constructor(private readonly transactionsService: TransactionsService) {}
@@ -28,6 +33,7 @@ export class TransactionsController {
   @Post()
   @ApiOperation({ summary: 'Registrar un gasto o ingreso' })
   create(
+    @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(CreateTransactionSchema))
     createTransactionDto: CreateTransactionInput,
     @Headers('x-simulate-error') simulateError?: string,
@@ -37,12 +43,16 @@ export class TransactionsController {
         'Fallo simulado del servidor al guardar el movimiento',
       );
     }
-    return this.transactionsService.create(createTransactionDto);
+    return this.transactionsService.create({
+      ...createTransactionDto,
+      userId: user.id,
+    });
   }
 
   @Get()
   @ApiOperation({ summary: 'Listar transacciones con filtros y paginación' })
   findAll(
+    @CurrentUser() user: AuthUser,
     @Query('search') search?: string,
     @Query('type') type?: string,
     @Query('page') page?: string,
@@ -54,6 +64,7 @@ export class TransactionsController {
         : undefined;
 
     return this.transactionsService.findAll({
+      userId: user.id,
       search,
       type: validType,
       page: page ? Number(page) : 1,
@@ -63,22 +74,23 @@ export class TransactionsController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Obtener una transacción por ID' })
-  findOne(@Param('id') id: string) {
-    return this.transactionsService.findOne(id);
+  findOne(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.transactionsService.findOne(id, user.id);
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Actualizar una transacción' })
   update(
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() updateTransactionDto: UpdateTransactionDto,
   ) {
-    return this.transactionsService.update(id, updateTransactionDto);
+    return this.transactionsService.update(id, user.id, updateTransactionDto);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar una transacción' })
-  remove(@Param('id') id: string) {
-    return this.transactionsService.remove(id);
+  remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.transactionsService.remove(id, user.id);
   }
 }

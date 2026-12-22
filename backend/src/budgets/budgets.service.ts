@@ -7,7 +7,7 @@ import { TransactionType } from '../generated/prisma/client.js';
 export class BudgetsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  upsert(dto: CreateBudgetDto) {
+  upsert(dto: CreateBudgetDto & { userId: string }) {
     return this.prisma.monthlyBudget.upsert({
       where: {
         userId_month_category: {

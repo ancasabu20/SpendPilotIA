@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  type AuthUser,
   type Bill,
   type Transaction,
+  UnauthorizedError,
+  clearSession,
   createTransaction,
+  getStoredToken,
+  getStoredUser,
   getTransactions,
   getUpcomingBills,
   payBill,
 } from './api';
+import LoginScreen from './LoginScreen';
 import { createLatestRequestRunner } from './utils/latest-request';
 import { CreateTransactionSchema } from '../../shared/schemas/transaction.schema';
-
-const DEMO_USER_ID = '11111111-1111-4111-8111-111111111111';
 
 type FilterType = 'ALL' | 'EXPENSE' | 'INCOME';
 
@@ -39,6 +43,9 @@ function writeUrlFilters(next: { search: string; type: FilterType; page: number 
 }
 
 export default function App() {
+  const [user, setUser] = useState<AuthUser | null>(() =>
+    getStoredToken() ? getStoredUser() : null,
+  );
   const initialFilters = readUrlFilters();
   const [search, setSearch] = useState(initialFilters.search);
   const [filterType, setFilterType] = useState<FilterType>(initialFilters.type);
@@ -82,6 +89,10 @@ export default function App() {
         setLoadingTx(false);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (err instanceof UnauthorizedError) {
+          setUser(null);
+          return;
+        }
         setTxError('No se pudieron cargar los movimientos. Verifica que el backend esté encendido.');
         setLoadingTx(false);
       }
@@ -95,7 +106,11 @@ export default function App() {
     try {
       const upcoming = await getUpcomingBills();
       setBills(upcoming);
-    } catch {
+    } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        setUser(null);
+        return;
+      }
       setBillsError('No se pudieron cargar los recibos pendientes.');
     } finally {
       setLoadingBills(false);
@@ -103,12 +118,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!user) return;
     loadTransactions(search, filterType, page);
-  }, [search, filterType, page, loadTransactions]);
+  }, [user, search, filterType, page, loadTransactions]);
 
   useEffect(() => {
+    if (!user) return;
     loadBills();
-  }, [loadBills]);
+  }, [user, loadBills]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -138,7 +155,6 @@ export default function App() {
     setFormError('');
 
     const parsed = CreateTransactionSchema.safeParse({
-      userId: DEMO_USER_ID,
       type,
       amount: Number(amount),
       category,
@@ -153,7 +169,7 @@ export default function App() {
     const previousTransactions = transactions;
     const optimisticTx: Transaction = {
       id: `temp-${Date.now()}`,
-      userId: parsed.data.userId,
+      userId: user?.id ?? '',
       type: parsed.data.type,
       amount: parsed.data.amount,
       category: parsed.data.category,
@@ -176,6 +192,10 @@ export default function App() {
         current.map((tx) => (tx.id === optimisticTx.id ? created : tx)),
       );
     } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        setUser(null);
+        return;
+      }
       setTransactions(previousTransactions);
       setAmount(savedAmount);
       setCategory(savedCategory);
@@ -203,6 +223,17 @@ export default function App() {
     .filter((t) => t.type === 'INCOME')
     .reduce((acc, t) => acc + Number(t.amount), 0);
 
+  if (!user) {
+    return <LoginScreen onAuthenticated={(u) => setUser(u)} />;
+  }
+
+  function handleLogout() {
+    clearSession();
+    setUser(null);
+    setTransactions([]);
+    setBills([]);
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 p-6">
       <a
@@ -215,7 +246,19 @@ export default function App() {
       <main id="main-content" className="max-w-5xl mx-auto space-y-8">
         <header className="flex items-center justify-between border-b border-slate-800 pb-4">
           <h1 className="text-3xl font-bold text-emerald-400">SpendPilot AI</h1>
-          <span className="text-sm text-slate-400">Finanzas personales</span>
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-slate-400">
+              {user.name} · +{user.whatsapp}
+            </span>
+            <button
+              data-testid="logout-button"
+              type="button"
+              onClick={handleLogout}
+              className={`text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg cursor-pointer ${FOCUS_RING}`}
+            >
+              Cerrar sesión
+            </button>
+          </div>
         </header>
 
         {formError && (

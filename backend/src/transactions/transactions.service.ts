@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, TransactionType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type CreateTransactionInput } from '../common/schemas/transaction.schema.js';
 import { UpdateTransactionDto } from './dto/update-transaction.dto.js';
 
 export interface ListTransactionsParams {
+  userId?: string;
   search?: string;
   type?: TransactionType;
   page?: number;
@@ -15,7 +16,7 @@ export interface ListTransactionsParams {
 export class TransactionsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(data: CreateTransactionInput) {
+  create(data: CreateTransactionInput & { userId: string }) {
     return this.prisma.transaction.create({
       data: {
         userId: data.userId,
@@ -34,6 +35,9 @@ export class TransactionsService {
     const skip = (page - 1) * limit;
 
     const where: Prisma.TransactionWhereInput = {};
+    if (params.userId) {
+      where.userId = params.userId;
+    }
     if (params.type) {
       where.type = params.type;
     }
@@ -64,18 +68,24 @@ export class TransactionsService {
     };
   }
 
-  findOne(id: string) {
-    return this.prisma.transaction.findUnique({ where: { id } });
+  async findOne(id: string, userId: string) {
+    const tx = await this.prisma.transaction.findFirst({
+      where: { id, userId },
+    });
+    if (!tx) throw new NotFoundException('Transacción no encontrada');
+    return tx;
   }
 
-  update(id: string, data: UpdateTransactionDto) {
+  async update(id: string, userId: string, data: UpdateTransactionDto) {
+    await this.findOne(id, userId);
     return this.prisma.transaction.update({
       where: { id },
       data,
     });
   }
 
-  remove(id: string) {
+  async remove(id: string, userId: string) {
+    await this.findOne(id, userId);
     return this.prisma.transaction.delete({ where: { id } });
   }
 }

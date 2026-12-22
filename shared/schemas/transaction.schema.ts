@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const CreateTransactionSchema = z.object({
-  userId: z.string().uuid('El ID de usuario debe ser un UUID válido'),
+  userId: z.string().optional(),
   type: z.enum(['EXPENSE', 'INCOME'], {
     error: 'El tipo debe ser EXPENSE o INCOME',
   }),

@@ -5,9 +5,10 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class CreateBillDto {
-  @ApiProperty({ example: '11111111-1111-1111-1111-111111111111' })
-  @Matches(UUID_REGEX, { message: 'userId debe ser un UUID válido' })
-  userId: string;
+  @ApiPropertyOptional({ example: '11111111-1111-1111-1111-111111111111' })
+  @IsOptional()
+  @IsString()
+  userId?: string;
 
   @ApiProperty({ example: 'Tarjeta Nu' })
   @IsString()
