@@ -209,8 +209,15 @@ export default function App() {
   async function handlePayBill(id: string) {
     try {
       await payBill(id);
-      await loadBills();
-    } catch {
+      await Promise.all([
+        loadBills(),
+        loadTransactions(search, filterType, page),
+      ]);
+    } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        setUser(null);
+        return;
+      }
       setBillsError('No se pudo marcar el recibo como pagado.');
     }
   }
