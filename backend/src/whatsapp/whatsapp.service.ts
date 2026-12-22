@@ -50,6 +50,18 @@ export class WhatsappService {
       create: { name: `Usuario ${from.slice(-4)}`, whatsapp: from },
     });
 
+    const trimmed = text.trim();
+    if (/^(hola|buenas|ayuda|help|menu|men[uú]|manual|info|inicio|start|\?)$/i.test(trimmed)) {
+      await this.sendTextMessage(from, this.buildManualMessage());
+      return;
+    }
+
+    if (/^(resumen|balance|reporte|saldo|mis\s+gastos)$/i.test(trimmed)) {
+      const summary = await this.buildUserSummaryMessage(user.id);
+      await this.sendTextMessage(from, summary);
+      return;
+    }
+
     const parsed = await this.aiService.parseFinanceMessage(text);
 
     if (
@@ -92,10 +104,74 @@ export class WhatsappService {
       return;
     }
 
-    await this.sendTextMessage(
-      from,
-      'No pude identificar un gasto, ingreso o recibo. Intenta por ejemplo: "Gasté 25000 en almuerzo".',
-    );
+    await this.sendTextMessage(from, this.buildManualMessage(true));
+  }
+
+  private buildManualMessage(notUnderstood = false): string {
+    const header = notUnderstood
+      ? '🤔 No pude entender ese mensaje. Aquí tienes cómo usarme:'
+      : '👋 *¡Hola! Soy SpendPilot AI*, tu asistente de finanzas personales.';
+
+    return [
+      header,
+      '',
+      '💸 *Registrar un gasto:*',
+      '• "Gasté 25000 en almuerzo"',
+      '• "Pagué 40k de uber"',
+      '',
+      '💚 *Registrar un ingreso:*',
+      '• "Recibí 1500000 de salario"',
+      '• "Me pagaron 200000 de freelance"',
+      '',
+      '🗓️ *Registrar una cuenta por pagar / recibo:*',
+      '• "Recibo de luz 120000 vence el día 15"',
+      '• "Tarjeta Nu 450000 vence el 20"',
+      '',
+      '📊 *Ver tu resumen (últimos 15 días):*',
+      '• Escribe *resumen* o *balance*',
+      '',
+      'ℹ️ Para ver esta guía de nuevo, escribe *ayuda*.',
+    ].join('\n');
+  }
+
+  private async buildUserSummaryMessage(userId: string): Promise<string> {
+    const since = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
+    const [transactions, unpaidBills] = await Promise.all([
+      this.prisma.transaction.findMany({
+        where: { userId, date: { gte: since } },
+      }),
+      this.prisma.bill.findMany({
+        where: { userId, isPaid: false },
+        orderBy: { dueDay: 'asc' },
+      }),
+    ]);
+
+    const totalIncome = transactions
+      .filter((t) => t.type === TransactionType.INCOME)
+      .reduce((acc, t) => acc + Number(t.amount), 0);
+    const totalExpenses = transactions
+      .filter((t) => t.type === TransactionType.EXPENSE)
+      .reduce((acc, t) => acc + Number(t.amount), 0);
+    const balance = totalIncome - totalExpenses;
+
+    const lines = [
+      '📊 *Tu resumen (últimos 15 días)*',
+      `💚 Ingresos: $${totalIncome.toLocaleString('es-CO')}`,
+      `❤️ Gastos: $${totalExpenses.toLocaleString('es-CO')}`,
+      `💰 Balance: $${balance.toLocaleString('es-CO')}`,
+      `📝 Movimientos: ${transactions.length}`,
+    ];
+
+    if (unpaidBills.length > 0) {
+      lines.push('', '🗓️ *Cuentas pendientes por pagar:*');
+      for (const bill of unpaidBills.slice(0, 5)) {
+        lines.push(
+          `• ${bill.title}: $${Number(bill.amount).toLocaleString('es-CO')} (día ${bill.dueDay})`,
+        );
+      }
+    }
+
+    return lines.join('\n');
   }
 
   async sendTextMessage(to: string, body: string): Promise<void> {
