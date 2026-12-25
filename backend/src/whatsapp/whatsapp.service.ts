@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AiService } from '../ai/ai.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionType } from '../generated/prisma/client.js';
+import { formatFinanceReportMessage } from '../common/finance-report.util.js';
 import { WhatsappWebhookPayload } from './whatsapp.types.js';
 
 @Injectable()
@@ -135,10 +136,15 @@ export class WhatsappService {
   }
 
   private async buildUserSummaryMessage(userId: string): Promise<string> {
-    const since = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
-    const [transactions, unpaidBills] = await Promise.all([
+    const referenceDate = new Date();
+    const periodStart = new Date(
+      referenceDate.getTime() - 15 * 24 * 60 * 60 * 1000,
+    );
+    const [allTransactions, unpaidBills] = await Promise.all([
       this.prisma.transaction.findMany({
-        where: { userId, date: { gte: since } },
+        where: { userId },
+        select: { type: true, amount: true, date: true },
+        orderBy: { date: 'desc' },
       }),
       this.prisma.bill.findMany({
         where: { userId, isPaid: false },
@@ -146,32 +152,18 @@ export class WhatsappService {
       }),
     ]);
 
-    const totalIncome = transactions
-      .filter((t) => t.type === TransactionType.INCOME)
-      .reduce((acc, t) => acc + Number(t.amount), 0);
-    const totalExpenses = transactions
-      .filter((t) => t.type === TransactionType.EXPENSE)
-      .reduce((acc, t) => acc + Number(t.amount), 0);
-    const balance = totalIncome - totalExpenses;
+    const periodTransactions = allTransactions.filter(
+      (t) => t.date >= periodStart && t.date <= referenceDate,
+    );
 
-    const lines = [
-      '📊 *Tu resumen (últimos 15 días)*',
-      `💚 Ingresos: $${totalIncome.toLocaleString('es-CO')}`,
-      `❤️ Gastos: $${totalExpenses.toLocaleString('es-CO')}`,
-      `💰 Balance: $${balance.toLocaleString('es-CO')}`,
-      `📝 Movimientos: ${transactions.length}`,
-    ];
-
-    if (unpaidBills.length > 0) {
-      lines.push('', '🗓️ *Cuentas pendientes por pagar:*');
-      for (const bill of unpaidBills.slice(0, 5)) {
-        lines.push(
-          `• ${bill.title}: $${Number(bill.amount).toLocaleString('es-CO')} (día ${bill.dueDay})`,
-        );
-      }
-    }
-
-    return lines.join('\n');
+    return formatFinanceReportMessage({
+      title: 'Tu resumen SpendPilot AI',
+      referenceDate,
+      periodStart,
+      periodTransactions,
+      allTransactions,
+      unpaidBills,
+    });
   }
 
   async sendTextMessage(to: string, body: string): Promise<void> {

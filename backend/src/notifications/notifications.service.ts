@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { TransactionType } from '../generated/prisma/client.js';
+import { formatFinanceReportMessage } from '../common/finance-report.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { WhatsappService } from '../whatsapp/whatsapp.service.js';
 
@@ -85,9 +86,7 @@ export class NotificationsService {
       const users = await this.prisma.user.findMany({
         include: {
           transactions: {
-            where: {
-              date: { gte: periodStart, lte: referenceDate },
-            },
+            select: { type: true, amount: true, date: true },
           },
         },
       });
@@ -97,11 +96,15 @@ export class NotificationsService {
       for (const user of users) {
         if (!user.whatsapp || user.whatsapp === '573000000000') continue;
 
-        const totalIncome = user.transactions
+        const periodTransactions = user.transactions.filter(
+          (t) => t.date >= periodStart && t.date <= referenceDate,
+        );
+
+        const totalIncome = periodTransactions
           .filter((t) => t.type === TransactionType.INCOME)
           .reduce((acc, t) => acc + Number(t.amount), 0);
 
-        const totalExpenses = user.transactions
+        const totalExpenses = periodTransactions
           .filter((t) => t.type === TransactionType.EXPENSE)
           .reduce((acc, t) => acc + Number(t.amount), 0);
 
@@ -119,13 +122,13 @@ export class NotificationsService {
             )
           : await this.whatsappService.sendTextMessageWithResult(
               user.whatsapp,
-              [
-                `📊 *Reporte quincenal SpendPilot AI* (últimos 15 días)`,
-                `💚 Ingresos: $${incomeText}`,
-                `❤️ Gastos: $${expenseText}`,
-                `💰 Balance: $${balanceText}`,
-                `📝 Movimientos: ${user.transactions.length}`,
-              ].join('\n'),
+              formatFinanceReportMessage({
+                title: 'Reporte quincenal SpendPilot AI',
+                referenceDate,
+                periodStart,
+                periodTransactions,
+                allTransactions: user.transactions,
+              }),
             );
 
         if (result.ok) {

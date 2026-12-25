@@ -111,8 +111,8 @@ describe('NotificationsService', () => {
         id: 'user-1',
         whatsapp: '573507619094',
         transactions: [
-          { type: 'INCOME', amount: 1500000 },
-          { type: 'EXPENSE', amount: 450000 },
+          { type: 'INCOME', amount: 1500000, date: new Date('2026-12-12T12:00:00Z') },
+          { type: 'EXPENSE', amount: 450000, date: new Date('2026-12-14T12:00:00Z') },
         ],
       },
     ]);
@@ -122,7 +122,7 @@ describe('NotificationsService', () => {
     expect(sent).toBe(1);
     expect(whatsappMock.sendTextMessageWithResult).toHaveBeenCalledWith(
       '573507619094',
-      expect.stringContaining('Ingresos:'),
+      expect.stringContaining('Gastos discriminados por mes'),
     );
   });
 });

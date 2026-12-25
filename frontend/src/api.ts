@@ -108,6 +108,20 @@ export interface PaginatedTransactions {
   totalPages: number;
 }
 
+export interface MonthlyReportItem {
+  month: string;
+  label: string;
+  totalIncome: number;
+  totalExpenses: number;
+  balance: number;
+  count: number;
+}
+
+export interface MonthlyReport {
+  generatedAt: string;
+  months: MonthlyReportItem[];
+}
+
 export interface Bill {
   id: string;
   userId: string;
@@ -198,5 +212,30 @@ export async function payBill(id: string): Promise<Bill> {
     throw new UnauthorizedError();
   }
   if (!res.ok) throw new Error('Error marcando recibo como pagado');
+  return res.json();
+}
+
+export async function getMonthlyReport(): Promise<MonthlyReport> {
+  const res = await fetch(`${API_URL}/transactions/monthly-report`, {
+    headers: authHeaders(),
+  });
+  if (res.status === 401) {
+    clearSession();
+    throw new UnauthorizedError();
+  }
+  if (!res.ok) throw new Error('Error cargando reporte mensual');
+  return res.json();
+}
+
+export async function deleteAllTransactions(): Promise<{ deleted: number }> {
+  const res = await fetch(`${API_URL}/transactions`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  if (res.status === 401) {
+    clearSession();
+    throw new UnauthorizedError();
+  }
+  if (!res.ok) throw new Error('Error borrando movimientos');
   return res.json();
 }

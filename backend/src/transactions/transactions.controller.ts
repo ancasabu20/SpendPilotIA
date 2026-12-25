@@ -72,6 +72,12 @@ export class TransactionsController {
     });
   }
 
+  @Get('monthly-report')
+  @ApiOperation({ summary: 'Obtener reporte mensual discriminado de ingresos y gastos' })
+  getMonthlyReport(@CurrentUser() user: AuthUser) {
+    return this.transactionsService.getMonthlyReport(user.id);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obtener una transacción por ID' })
   findOne(@CurrentUser() user: AuthUser, @Param('id') id: string) {
@@ -86,6 +92,12 @@ export class TransactionsController {
     @Body() updateTransactionDto: UpdateTransactionDto,
   ) {
     return this.transactionsService.update(id, user.id, updateTransactionDto);
+  }
+
+  @Delete()
+  @ApiOperation({ summary: 'Eliminar todos los movimientos del usuario autenticado' })
+  removeAll(@CurrentUser() user: AuthUser) {
+    return this.transactionsService.removeAll(user.id);
   }
 
   @Delete(':id')

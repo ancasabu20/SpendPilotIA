@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, TransactionType } from '../generated/prisma/client.js';
+import { buildMonthlyBreakdown } from '../common/finance-report.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type CreateTransactionInput } from '../common/schemas/transaction.schema.js';
 import { UpdateTransactionDto } from './dto/update-transaction.dto.js';
@@ -82,6 +83,26 @@ export class TransactionsService {
       where: { id },
       data,
     });
+  }
+
+  async getMonthlyReport(userId: string) {
+    const transactions = await this.prisma.transaction.findMany({
+      where: { userId },
+      select: { type: true, amount: true, date: true },
+      orderBy: { date: 'desc' },
+    });
+
+    return {
+      generatedAt: new Date().toISOString(),
+      months: buildMonthlyBreakdown(transactions),
+    };
+  }
+
+  async removeAll(userId: string) {
+    const result = await this.prisma.transaction.deleteMany({
+      where: { userId },
+    });
+    return { deleted: result.count };
   }
 
   async remove(id: string, userId: string) {

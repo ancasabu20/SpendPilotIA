@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   type AuthUser,
   type Bill,
+  type MonthlyReport,
   type Transaction,
   UnauthorizedError,
   clearSession,
   createTransaction,
+  deleteAllTransactions,
+  getMonthlyReport,
   getStoredToken,
   getStoredUser,
   getTransactions,
@@ -59,6 +62,10 @@ export default function App() {
   const [bills, setBills] = useState<Bill[]>([]);
   const [loadingBills, setLoadingBills] = useState(true);
   const [billsError, setBillsError] = useState('');
+
+  const [monthlyReport, setMonthlyReport] = useState<MonthlyReport | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [clearingAll, setClearingAll] = useState(false);
 
   const [type, setType] = useState<'EXPENSE' | 'INCOME'>('EXPENSE');
   const [amount, setAmount] = useState('');
@@ -117,6 +124,17 @@ export default function App() {
     }
   }, []);
 
+  const loadMonthlyReport = useCallback(async () => {
+    try {
+      const report = await getMonthlyReport();
+      setMonthlyReport(report);
+    } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        setUser(null);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (!user) return;
     loadTransactions(search, filterType, page);
@@ -125,7 +143,8 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     loadBills();
-  }, [user, loadBills]);
+    loadMonthlyReport();
+  }, [user, loadBills, loadMonthlyReport]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -191,6 +210,7 @@ export default function App() {
       setTransactions((current) =>
         current.map((tx) => (tx.id === optimisticTx.id ? created : tx)),
       );
+      loadMonthlyReport();
     } catch (err) {
       if (err instanceof UnauthorizedError) {
         setUser(null);
@@ -212,6 +232,7 @@ export default function App() {
       await Promise.all([
         loadBills(),
         loadTransactions(search, filterType, page),
+        loadMonthlyReport(),
       ]);
     } catch (err) {
       if (err instanceof UnauthorizedError) {
@@ -219,6 +240,28 @@ export default function App() {
         return;
       }
       setBillsError('No se pudo marcar el recibo como pagado.');
+    }
+  }
+
+  async function handleDeleteAllTransactions() {
+    setClearingAll(true);
+    setFormError('');
+    try {
+      await deleteAllTransactions();
+      setConfirmClearAll(false);
+      updateFilters({ page: 1 });
+      await Promise.all([
+        loadTransactions(search, filterType, 1),
+        loadMonthlyReport(),
+      ]);
+    } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        setUser(null);
+        return;
+      }
+      setFormError('No se pudieron borrar los movimientos.');
+    } finally {
+      setClearingAll(false);
     }
   }
 
@@ -404,9 +447,42 @@ export default function App() {
             aria-labelledby="tx-list-heading"
             className="bg-slate-900 p-6 rounded-xl border border-slate-800 space-y-4"
           >
-            <h2 id="tx-list-heading" className="text-xl font-semibold">
-              Últimos movimientos
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="tx-list-heading" className="text-xl font-semibold">
+                Últimos movimientos
+              </h2>
+              {confirmClearAll ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-rose-300">¿Borrar todos?</span>
+                  <button
+                    type="button"
+                    data-testid="confirm-delete-all"
+                    disabled={clearingAll}
+                    onClick={handleDeleteAllTransactions}
+                    className={`bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold px-2.5 py-1 rounded cursor-pointer ${FOCUS_RING}`}
+                  >
+                    {clearingAll ? 'Borrando...' : 'Sí, borrar'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearAll(false)}
+                    className={`bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-2.5 py-1 rounded cursor-pointer ${FOCUS_RING}`}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="delete-all-tx"
+                  disabled={transactions.length === 0}
+                  onClick={() => setConfirmClearAll(true)}
+                  className={`text-xs text-rose-300 hover:text-rose-200 border border-rose-900/70 bg-rose-950/40 hover:bg-rose-950 disabled:opacity-40 px-2.5 py-1 rounded cursor-pointer ${FOCUS_RING}`}
+                >
+                  Borrar todos
+                </button>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
               <div className="sm:col-span-2 flex flex-col gap-1">
@@ -490,7 +566,9 @@ export default function App() {
                           <span className="ml-2 text-xs text-emerald-400">Guardando...</span>
                         )}
                       </p>
-                      <p className="text-xs text-slate-400">{tx.category}</p>
+                      <p className="text-xs text-slate-400">
+                        {tx.category} · {new Date(tx.date).toLocaleDateString('es-CO')}
+                      </p>
                     </div>
                     <span
                       className={
@@ -599,6 +677,56 @@ export default function App() {
             )}
           </section>
         </div>
+
+        <section
+          aria-labelledby="monthly-report-heading"
+          className="bg-slate-900 p-6 rounded-xl border border-slate-800 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="monthly-report-heading" className="text-xl font-semibold">
+              Reporte mensual de gastos
+            </h2>
+            {monthlyReport && (
+              <span className="text-xs text-slate-400">
+                Fecha del reporte:{' '}
+                {new Date(monthlyReport.generatedAt).toLocaleDateString('es-CO')}
+              </span>
+            )}
+          </div>
+
+          {!monthlyReport || monthlyReport.months.length === 0 ? (
+            <p className="text-sm text-slate-400 py-4 text-center border border-dashed border-slate-800 rounded-lg">
+              Aún no hay movimientos para discriminar por mes.
+            </p>
+          ) : (
+            <ul data-testid="monthly-report-list" className="space-y-2">
+              {monthlyReport.months.map((item) => (
+                <li
+                  key={item.month}
+                  className="flex flex-wrap justify-between items-center gap-2 bg-slate-800/60 px-4 py-3 rounded-lg text-sm"
+                >
+                  <div>
+                    <p className="font-semibold capitalize">{item.label}</p>
+                    <p className="text-xs text-slate-400">
+                      {item.count} movimiento{item.count === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-4 text-right">
+                    <span className="text-emerald-400">
+                      Ingresos: ${item.totalIncome.toLocaleString('es-CO')}
+                    </span>
+                    <span className="text-rose-400 font-semibold">
+                      Gastos: ${item.totalExpenses.toLocaleString('es-CO')}
+                    </span>
+                    <span className="text-sky-400 font-semibold">
+                      Balance: ${item.balance.toLocaleString('es-CO')}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </main>
     </div>
   );
